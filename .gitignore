@@ -26,3 +26,7 @@ mlflow.db
 # Monitoring et déploiement (générés)
 reports/drift/
 deploy/releases/
+
+# Images préparées et données de suivi (générées, volumineuses)
+/data/processed/
+/data/drift/
