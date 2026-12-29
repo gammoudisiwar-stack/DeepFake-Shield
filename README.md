@@ -30,7 +30,39 @@ Le cadrage complet se trouve dans [SYNOPSIS.md](SYNOPSIS.md).
 ## Résultats
 
 <!-- RESULTATS -->
-*Section complétée après l'entraînement (`dvc metrics show`).*
+Données : 28 000 images équilibrées (20 000 train, 4 000 validation, 4 000 test).
+
+**Comparaison des modèles** (validation, seuil 0,5)
+
+| Modèle | Accuracy | Rappel | F1 | ROC-AUC | Faux positifs |
+|---|---|---|---|---|---|
+| CNN de base | 66,1 % | 74,6 % | 0,688 | 0,727 | 42,4 % |
+| **MobileNetV2** (champion) | 95,8 % | 95,9 % | 0,958 | 0,991 | 4,2 % |
+| EfficientNet-B0 | 95,7 % | 96,1 % | 0,957 | 0,990 | 4,8 % |
+
+**Champion sur le test** (seuil 0,61 calibré sur la validation)
+
+| Mesure | Objectif | Résultat | Atteint |
+|---|---|---|---|
+| F1 | ≥ 0,90 | 0,934 | oui |
+| ROC-AUC | ≥ 0,95 | 0,979 | oui |
+| Rappel | ≥ 90 % | 94,8 % | oui |
+| Faux positifs | < 5 % | 8,25 % | **non** |
+| Latence (CPU) | < 200 ms | 2,4 ms | oui |
+
+L'objectif de faux positifs n'étant pas atteint, le modèle n'est pas promu en production.
+
+![Matrice de confusion](reports/plots/confusion_matrix.png)
+![Courbe ROC](reports/plots/roc_curve.png)
+
+**Expériences génératives** ([experiments/](experiments/), Keras 3, moteur PyTorch)
+
+| Expérience | Résultat |
+|---|---|
+| Autoencodeur (détection d'anomalies) | ROC-AUC 0,395 : ne détecte pas les fakes |
+| VAE (détection d'anomalies) | ROC-AUC 0,381 : ne détecte pas les fakes |
+| DCGAN contre le champion | 15 % des images générées détectées |
+
 <!-- /RESULTATS -->
 
 ## Architecture
@@ -38,7 +70,7 @@ Le cadrage complet se trouve dans [SYNOPSIS.md](SYNOPSIS.md).
 ```mermaid
 flowchart LR
     subgraph Données
-        RAW[(Datasets Kaggle<br/>140k + OpenForensics)] --> PREP[prepare<br/>10 000 images 128×128]
+        RAW[(Datasets Kaggle<br/>140k + DeepDetect-2025 + OpenForensics)] --> PREP[prepare<br/>28 000 images 128×128]
         PREP --> FEAT[features<br/>12 variables]
     end
     subgraph Expérimentation
@@ -108,7 +140,7 @@ dvc push           # envoie données et modèles vers le stockage DVC
 
 | Étape | Produit |
 |---|---|
-| `prepare` | `data/processed/` : 10 000 images 128×128 équilibrées (train / valid / test) ; `data/drift/` : 2 000 images de production simulée |
+| `prepare` | `data/processed/` : 28 000 images 128×128 équilibrées (train / valid / test) ; `data/drift/` : 2 000 images de production simulée |
 | `features` | `data/features/reference.csv` et `production.csv` : 12 variables par image (8 numériques, 4 catégorielles) |
 | `train` | Un run MLflow par modèle ; le meilleur F1 de validation devient le champion, exporté en `models/champion.onnx` et enregistré dans le Model Registry (alias `candidate`) |
 | `evaluate` | Évalue le champion sur le jeu de test ; `reports/metrics.json` et `reports/plots/` ; alias `production` si tous les objectifs sont atteints |
