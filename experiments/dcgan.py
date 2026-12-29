@@ -83,6 +83,10 @@ class DCGAN(keras.Model):
             for name in ("loss_d", "loss_g", "d_real", "d_fake")
         }
 
+    def call(self, images):
+        """Logits de D. Keras en a besoin pour construire le modèle avant ``fit``."""
+        return self.discriminator(images)
+
     @property
     def metrics(self):
         return list(self.trackers.values())
