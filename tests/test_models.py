@@ -180,3 +180,12 @@ def test_evaluate_promotes_when_targets_met(
     assert report["promoted_to_production"] is True
     version = MlflowClient().get_model_version_by_alias("test-detector", "production")
     assert str(version.version) == "1"
+
+
+def test_calibrate_threshold_limits_false_positives() -> None:
+    y_true = np.array([0] * 100 + [1] * 10)
+    y_prob = np.concatenate([np.linspace(0, 0.99, 100), np.full(10, 0.999)])
+    threshold = train.calibrate_threshold(y_true, y_prob, 0.05)
+    metrics = compute_metrics(y_true, y_prob, threshold)
+    assert metrics["false_positive_rate"] == pytest.approx(0.05)
+    assert metrics["recall"] == 1.0

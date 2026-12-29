@@ -36,6 +36,7 @@ stages:
       - prepare.image_size
       - train
       - evaluate.threshold
+      - evaluate.calibration_fpr
       - mlflow
     outs:
       - models

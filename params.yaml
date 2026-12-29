@@ -48,16 +48,19 @@ train:
   # Les trois architectures comparées dans MLflow
   models: [cnn, mobilenet_v2, efficientnet_b0]
   pretrained: true          # poids ImageNet pour MobileNetV2 et EfficientNet-B0
-  epochs: 3
-  batch_size: 32
-  learning_rate: 0.0005
+  epochs: 12
+  batch_size: 64
+  learning_rate: 0.0003
   seed: 42
-  num_workers: 0
+  num_workers: 4
   max_train_batches: null   # ex. 20 pour un essai rapide ; null = toutes les images
   output_dir: models
 
 evaluate:
   threshold: 0.5
+  # Seuil recalculé sur la validation : au plus 3,5 % de réelles signalées
+  # (marge sous l'objectif de 5 %). null = garder le seuil ci-dessus.
+  calibration_fpr: 0.035
   batch_size: 64
   latency_samples: 50
   reports_dir: reports

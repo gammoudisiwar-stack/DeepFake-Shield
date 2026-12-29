@@ -97,7 +97,8 @@ def run(params: dict[str, Any]) -> dict[str, Any]:
     )
     images_dir = Path(params["prepare"]["output_dir"])
     image_size = champion["image_size"]
-    threshold = cfg["threshold"]
+    # Seuil choisi à l'entraînement (calibré sur la validation), sinon celui des paramètres.
+    threshold = champion.get("threshold", cfg["threshold"])
     reports_dir = Path(cfg["reports_dir"])
 
     session = load_session(champion["onnx_path"])
@@ -117,6 +118,7 @@ def run(params: dict[str, Any]) -> dict[str, Any]:
     report = {
         "model": champion["model"],
         "test_size": int(len(y_true)),
+        "threshold": threshold,
         **metrics,
         "targets_met": targets,
         "promoted_to_production": promoted,

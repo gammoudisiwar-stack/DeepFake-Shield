@@ -64,11 +64,23 @@ def set_seed(seed: int) -> None:
 def predict_proba(model: nn.Module, loader: DataLoader) -> tuple[np.ndarray, np.ndarray]:
     """Renvoie les labels et les probabilités prédites d'être fake."""
     model.eval()
+    device = next(model.parameters()).device
     labels, logits = [], []
     for images, targets in loader:
-        logits.append(model(images).squeeze(1).numpy())
+        logits.append(model(images.to(device)).squeeze(1).cpu().numpy())
         labels.append(targets.numpy())
     return np.concatenate(labels), sigmoid(np.concatenate(logits))
+
+
+def calibrate_threshold(y_true: np.ndarray, y_prob: np.ndarray, max_fpr: float) -> float:
+    """Seuil laissant au plus ``max_fpr`` des images réelles au-dessus de lui.
+
+    À appliquer sur la **validation** : le jeu de test ne doit servir qu'à mesurer.
+    """
+    real = np.sort(y_prob[np.asarray(y_true) == 0])
+    allowed = int(max_fpr * len(real))
+    # Juste au-dessus de la (allowed + 1)-ième plus grande probabilité d'une image réelle.
+    return float(np.nextafter(real[len(real) - allowed - 1], np.inf))
 
 
 def train_model(
@@ -93,8 +105,10 @@ def train_model(
         Le résultat de la meilleure époque (F1 de validation maximal).
     """
     set_seed(cfg["seed"])
-    model = build_model(name, pretrained=cfg["pretrained"])
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = build_model(name, pretrained=cfg["pretrained"]).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg["learning_rate"])
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg["epochs"])
     criterion = nn.BCEWithLogitsLoss()
     weights_path = output_dir / f"{name}.pt"
     max_batches = cfg.get("max_train_batches")
@@ -122,6 +136,7 @@ def train_model(
             for batch_index, (images, targets) in enumerate(train_loader):
                 if max_batches and batch_index >= max_batches:
                     break
+                images, targets = images.to(device), targets.to(device)
                 optimizer.zero_grad()
                 loss = criterion(model(images).squeeze(1), targets)
                 loss.backward()
@@ -129,13 +144,14 @@ def train_model(
                 total_loss += loss.item() * len(targets)
                 seen += len(targets)
 
+            scheduler.step()
             y_true, y_prob = predict_proba(model, valid_loader)
             metrics = compute_metrics(y_true, y_prob, threshold)
             mlflow.log_metric("train_loss", total_loss / max(seen, 1), step=epoch)
             mlflow.log_metrics(
                 {f"valid_{key}": value for key, value in metrics.items()}, step=epoch
             )
-            print(f"[{name}] époque {epoch} : loss={total_loss / max(seen, 1):.4f} {metrics}")
+            print(f"[{name}] époque {epoch} : loss={total_loss / max(seen, 1):.4f} {metrics}", flush=True)
 
             if best is None or metrics["f1"] > best[1]["f1"]:
                 best = (epoch, metrics, y_true, y_prob)
@@ -226,7 +242,16 @@ def run(params: dict[str, Any]) -> TrainResult:
     )
 
     model = build_model(champion.model, pretrained=False)
-    model.load_state_dict(torch.load(champion.weights_path, weights_only=True))
+    model.load_state_dict(
+        torch.load(champion.weights_path, map_location="cpu", weights_only=True)
+    )
+    calibration_fpr = params["evaluate"].get("calibration_fpr")
+    if calibration_fpr is not None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        y_true, y_prob = predict_proba(model.to(device), valid_loader)
+        threshold = calibrate_threshold(y_true, y_prob, calibration_fpr)
+        model.cpu()
+        print(f"Seuil calibré sur la validation : {threshold:.4f}")
     onnx_path = output_dir / CHAMPION_ONNX
     export_onnx(model, cfg["image_size"], onnx_path)
     registered_model = params["mlflow"]["registered_model"]
@@ -236,6 +261,7 @@ def run(params: dict[str, Any]) -> TrainResult:
         **asdict(champion),
         "image_size": cfg["image_size"],
         "threshold": threshold,
+        "calibrated": calibration_fpr is not None,
         "onnx_path": str(onnx_path),
         "registered_model": registered_model,
         "registered_version": version,

@@ -1,0 +1,2 @@
+# En plus de ../requirements.txt
+keras>=3.5

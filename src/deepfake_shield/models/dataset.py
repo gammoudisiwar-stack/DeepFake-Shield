@@ -8,12 +8,13 @@ qu'à l'entraînement.
 from __future__ import annotations
 
 import csv
+import io
 import random
 from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image
+from PIL import Image, ImageFilter
 from torch.utils.data import Dataset
 
 from deepfake_shield.data.prepare import MANIFEST_NAME
@@ -57,6 +58,21 @@ def read_manifest(images_dir: str | Path, split: str | None = None) -> list[dict
     return rows
 
 
+def degrade(image: Image.Image) -> Image.Image:
+    """Augmentation : flou léger et recompression JPEG, chacun avec une chance sur cinq.
+
+    Elle évite que le modèle se fie à la seule netteté ou compression de l'image.
+    """
+    image = image.convert("RGB")
+    if random.random() < 0.2:
+        image = image.filter(ImageFilter.GaussianBlur(random.uniform(0.3, 1.0)))
+    if random.random() < 0.2:
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=random.randint(60, 95))
+        image = Image.open(buffer)
+    return image
+
+
 class FaceDataset(Dataset):
     """Images d'un split, renvoyées sous forme de couples ``(tenseur, label)``.
 
@@ -64,7 +80,7 @@ class FaceDataset(Dataset):
         images_dir: Dossier produit par l'étape « prepare ».
         split: Split à charger.
         image_size: Côté des images en entrée du modèle.
-        augment: Applique un retournement horizontal aléatoire (entraînement).
+        augment: Applique retournement, flou et JPEG aléatoires (entraînement).
     """
 
     def __init__(
@@ -83,7 +99,7 @@ class FaceDataset(Dataset):
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
         row = self.rows[index]
         with Image.open(self.images_dir / row["path"]) as image:
-            array = preprocess(image, self.image_size)
+            array = preprocess(degrade(image) if self.augment else image, self.image_size)
         if self.augment and random.random() < 0.5:
             array = np.ascontiguousarray(array[:, :, ::-1])
         return torch.from_numpy(array), torch.tensor(float(row["label"]))
