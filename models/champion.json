@@ -1,19 +1,20 @@
 {
-  "model": "efficientnet_b0",
-  "run_id": "a15a567c958e487d986a6c889460f0a3",
-  "best_epoch": 3,
+  "model": "mobilenet_v2",
+  "run_id": "433159c67ef94fa3b80d036f81f78659",
+  "best_epoch": 11,
   "valid_metrics": {
-    "accuracy": 0.9455,
-    "precision": 0.9389162561576355,
-    "recall": 0.953,
-    "f1": 0.9459057071960297,
-    "roc_auc": 0.9870342500000001,
-    "false_positive_rate": 0.062
+    "accuracy": 0.95825,
+    "precision": 0.9580209895052474,
+    "recall": 0.9585,
+    "f1": 0.9582604348912772,
+    "roc_auc": 0.9911305,
+    "false_positive_rate": 0.042
   },
-  "weights_path": "models\\efficientnet_b0.pt",
+  "weights_path": "models\\mobilenet_v2.pt",
   "image_size": 128,
-  "threshold": 0.5,
+  "threshold": 0.609731912612915,
+  "calibrated": true,
   "onnx_path": "models\\champion.onnx",
   "registered_model": "deepfake-shield-detector",
-  "registered_version": "1"
+  "registered_version": "2"
 }

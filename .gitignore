@@ -30,3 +30,6 @@ deploy/releases/
 # Images préparées et données de suivi (générées, volumineuses)
 /data/processed/
 /data/drift/
+
+# Poids des modèles génératifs (volumineux, regénérables avec experiments/)
+models/generative/

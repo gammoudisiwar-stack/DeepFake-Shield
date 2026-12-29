@@ -1,0 +1,7 @@
+{
+  "detector": "mobilenet_v2",
+  "threshold": 0.609731912612915,
+  "generated_images": 2000,
+  "detected_as_fake": 0.15,
+  "mean_probability_fake": 0.19348618523497693
+}

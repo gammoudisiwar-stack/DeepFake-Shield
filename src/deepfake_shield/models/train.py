@@ -151,7 +151,10 @@ def train_model(
             mlflow.log_metrics(
                 {f"valid_{key}": value for key, value in metrics.items()}, step=epoch
             )
-            print(f"[{name}] époque {epoch} : loss={total_loss / max(seen, 1):.4f} {metrics}", flush=True)
+            print(
+                f"[{name}] époque {epoch} : loss={total_loss / max(seen, 1):.4f} {metrics}",
+                flush=True,
+            )
 
             if best is None or metrics["f1"] > best[1]["f1"]:
                 best = (epoch, metrics, y_true, y_prob)
@@ -242,9 +245,7 @@ def run(params: dict[str, Any]) -> TrainResult:
     )
 
     model = build_model(champion.model, pretrained=False)
-    model.load_state_dict(
-        torch.load(champion.weights_path, map_location="cpu", weights_only=True)
-    )
+    model.load_state_dict(torch.load(champion.weights_path, map_location="cpu", weights_only=True))
     calibration_fpr = params["evaluate"].get("calibration_fpr")
     if calibration_fpr is not None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

@@ -42,14 +42,29 @@ def init() -> keras.initializers.Initializer:
 def build_generator() -> keras.Model:
     """G : bruit (1, 1, 100) -> image (64, 64, 3) dans [-1, 1]."""
     model = keras.Sequential([keras.Input(shape=(1, 1, NOISE))], name="generator")
-    for filters, strides, padding in ((512, 1, "valid"), (256, 2, "same"),
-                                      (128, 2, "same"), (64, 2, "same")):
-        model.add(layers.Conv2DTranspose(filters, 4, strides=strides, padding=padding,
-                                         use_bias=False, kernel_initializer=init()))
+    for filters, strides, padding in (
+        (512, 1, "valid"),
+        (256, 2, "same"),
+        (128, 2, "same"),
+        (64, 2, "same"),
+    ):
+        model.add(
+            layers.Conv2DTranspose(
+                filters,
+                4,
+                strides=strides,
+                padding=padding,
+                use_bias=False,
+                kernel_initializer=init(),
+            )
+        )
         model.add(layers.BatchNormalization(momentum=0.9))
         model.add(layers.ReLU())
-    model.add(layers.Conv2DTranspose(3, 4, strides=2, padding="same", activation="tanh",
-                                     kernel_initializer=init()))
+    model.add(
+        layers.Conv2DTranspose(
+            3, 4, strides=2, padding="same", activation="tanh", kernel_initializer=init()
+        )
+    )
     return model
 
 
@@ -57,8 +72,7 @@ def build_discriminator() -> keras.Model:
     """D : image (64, 64, 3) -> un logit (positif = réelle)."""
     model = keras.Sequential([keras.Input(shape=(SIZE, SIZE, 3))], name="discriminator")
     for index, filters in enumerate((64, 128, 256, 512)):
-        model.add(layers.Conv2D(filters, 4, strides=2, padding="same",
-                                kernel_initializer=init()))
+        model.add(layers.Conv2D(filters, 4, strides=2, padding="same", kernel_initializer=init()))
         if index:  # pas de BatchNorm sur la couche d'entrée
             model.add(layers.BatchNormalization(momentum=0.9))
         model.add(layers.LeakyReLU(negative_slope=0.2))
@@ -79,8 +93,7 @@ class DCGAN(keras.Model):
         self.g_optimizer = keras.optimizers.Adam(2e-4, beta_1=0.5)
         self.d_optimizer = keras.optimizers.Adam(2e-4, beta_1=0.5)
         self.trackers = {
-            name: keras.metrics.Mean(name=name)
-            for name in ("loss_d", "loss_g", "d_real", "d_fake")
+            name: keras.metrics.Mean(name=name) for name in ("loss_d", "loss_g", "d_real", "d_fake")
         }
 
     def call(self, images):
@@ -170,8 +183,9 @@ def train(epochs: int) -> None:
     images, _ = load_images("train", 0)
     gan = DCGAN()
     gan.compile()
-    history = gan.fit(images * 2 - 1, epochs=epochs, batch_size=128, verbose=2,
-                      callbacks=[SaveSamples(epochs)])
+    history = gan.fit(
+        images * 2 - 1, epochs=epochs, batch_size=128, verbose=2, callbacks=[SaveSamples(epochs)]
+    )
     gan.generator.save_weights(WEIGHTS)
     curves = {key: [float(v) for v in values] for key, values in history.history.items()}
     write_json("dcgan", {"epochs": epochs, "history": curves})
@@ -187,8 +201,11 @@ def attack_detector(count: int = 2000) -> None:
     predictor = Predictor("models/champion.onnx", "models/champion.json")
     write_json(
         "dcgan_detection",
-        {"detector": predictor.model_name, "threshold": predictor.threshold,
-         **detector_rate(images, predictor)},
+        {
+            "detector": predictor.model_name,
+            "threshold": predictor.threshold,
+            **detector_rate(images, predictor),
+        },
     )
 
 
