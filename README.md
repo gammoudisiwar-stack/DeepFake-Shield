@@ -63,6 +63,17 @@ L'objectif de faux positifs n'étant pas atteint, le modèle n'est pas promu en 
 | VAE (détection d'anomalies) | ROC-AUC 0,381 : ne détecte pas les fakes |
 | DCGAN contre le champion | 15 % des images générées détectées |
 
+**Renforcement avec l'AE et le VAE** (`python -m experiments.reinforce`, expérience : le champion
+n'est pas remplacé)
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Reconstructions AE / VAE détectées | 25,7 % / 53,7 % | 99,95 % / 99,95 % |
+| F1 / faux positifs sur le test | 0,934 / 8,25 % | 0,935 / 7,0 % |
+| DCGAN (jamais appris) détecté | 14,6 % | 3,8 % |
+
+Le détecteur apprend les générateurs qu'on lui montre, sans se généraliser à un générateur inconnu.
+
 <!-- /RESULTATS -->
 
 ## Architecture
